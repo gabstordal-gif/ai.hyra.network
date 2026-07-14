@@ -1,0 +1,394 @@
+<style>
+* { box-sizing: border-box; }
+#container { background: #0a0e27; color: #00ff41; font-family: 'Courier New', monospace; padding: 24px; min-height: 1000px; }
+.header { font-size: 16px; font-weight: bold; letter-spacing: 2px; margin-bottom: 20px; }
+.device-info { background: rgba(0,255,65,0.08); border: 1px solid rgba(0,255,65,0.2); border-radius: 6px; padding: 14px; margin-bottom: 20px; }
+.info-row { display: flex; justify-content: space-between; font-size: 11px; margin: 6px 0; }
+.info-label { opacity: 0.6; }
+.info-value { font-weight: bold; }
+.calibration-steps { margin: 24px 0; }
+.step { margin: 16px 0; padding: 16px; background: rgba(0,255,65,0.05); border: 1px solid rgba(0,255,65,0.15); border-radius: 6px; position: relative; }
+.step.active { border-color: #00ff41; background: rgba(0,255,65,0.1); }
+.step.completed { border-color: rgba(0,255,65,0.3); background: rgba(0,255,65,0.05); }
+.step-number { display: inline-block; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,255,65,0.2); border: 2px solid #00ff41; text-align: center; line-height: 24px; font-weight: bold; margin-right: 12px; font-size: 12px; }
+.step.completed .step-number { background: #00ff41; color: #0a0e27; }
+.step-title { font-size: 12px; font-weight: bold; display: inline-block; vertical-align: middle; }
+.step-content { margin-top: 12px; font-size: 11px; line-height: 1.6; }
+.step-action { margin-top: 12px; }
+.cal-btn { background: transparent; border: 1px solid rgba(0,255,65,0.4); color: #00ff41; padding: 10px 14px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 4px; transition: all 0.2s; touch-action: manipulation; }
+.cal-btn:hover { border-color: #00ff41; }
+.cal-btn:active { transform: scale(0.95); background: rgba(0,255,65,0.1); }
+.cal-btn.primary { border-color: #00ff41; background: rgba(0,255,65,0.15); }
+.reading-display { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin: 12px 0; }
+.reading { background: rgba(0,255,65,0.08); padding: 10px; border-radius: 4px; border: 1px solid rgba(0,255,65,0.2); text-align: center; }
+.reading-label { font-size: 9px; opacity: 0.6; }
+.reading-value { font-size: 16px; font-weight: bold; }
+.reading-unit { font-size: 10px; opacity: 0.7; }
+.progress-bar { width: 100%; height: 4px; background: rgba(0,255,65,0.1); border-radius: 2px; margin: 10px 0; overflow: hidden; }
+.progress-fill { height: 100%; background: #00ff41; width: 0%; transition: width 0.3s; }
+.status-text { font-size: 10px; opacity: 0.6; margin-top: 8px; }
+.chart-container { background: rgba(0,255,65,0.05); border: 1px solid rgba(0,255,65,0.15); border-radius: 6px; padding: 14px; margin: 16px 0; }
+.chart-title { font-size: 11px; font-weight: bold; margin-bottom: 12px; }
+canvas { max-width: 100%; height: auto; }
+.comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+.comparison-card { background: rgba(0,255,65,0.08); border: 1px solid rgba(0,255,65,0.2); padding: 14px; border-radius: 6px; }
+.comparison-title { font-size: 11px; font-weight: bold; margin-bottom: 10px; opacity: 0.9; }
+.comparison-stat { display: flex; justify-content: space-between; font-size: 10px; margin: 6px 0; padding: 4px 0; border-bottom: 1px solid rgba(0,255,65,0.1); }
+.comparison-val { font-weight: bold; }
+.success-banner { background: rgba(0,255,65,0.15); border: 2px solid #00ff41; border-radius: 6px; padding: 16px; margin: 20px 0; display: none; }
+.success-banner.visible { display: block; animation: slideDown 0.4s; }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+.success-icon { font-size: 24px; margin-bottom: 8px; }
+.success-text { font-size: 12px; font-weight: bold; }
+.success-detail { font-size: 10px; opacity: 0.7; margin-top: 8px; }
+#calibChart { max-width: 100%; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.step.active .step-number { animation: pulse 1.5s infinite; }
+</style>
+
+<div id="container">
+  <div class="header">Vibration B1 Sensor Calibration</div>
+
+  <div class="device-info">
+    <div class="info-row">
+      <div class="info-label">Sensor Type</div>
+      <div class="info-value">ADXL345 3-axis accelerometer</div>
+    </div>
+    <div class="info-row">
+      <div class="info-label">Connected to</div>
+      <div class="info-value">Edge Node B</div>
+    </div>
+    <div class="info-row">
+      <div class="info-label">Last Calibration</div>
+      <div class="info-value">47 days ago</div>
+    </div>
+    <div class="info-row">
+      <div class="info-label">Current Status</div>
+      <div class="info-value" style="color: #EF9F27;">Drift detected — calibration recommended</div>
+    </div>
+  </div>
+
+  <div class="calibration-steps">
+    <div class="step completed" id="step1">
+      <span class="step-number">✓</span>
+      <span class="step-title">Initialize sensor</span>
+      <div class="step-content">
+        Sensor reinitialized and self-test passed
+        <div class="progress-bar"><div class="progress-fill" style="width: 100%;"></div></div>
+        <div class="status-text">✓ Ready for calibration</div>
+      </div>
+    </div>
+
+    <div class="step active" id="step2">
+      <span class="step-number">2</span>
+      <span class="step-title">Baseline measurement (0g reference)</span>
+      <div class="step-content">
+        Position sensor flat on a level, stable surface. No vibration should be present. The sensor will measure gravity baseline and establish zero-g reference.
+        <div class="reading-display">
+          <div class="reading">
+            <div class="reading-label">X Axis</div>
+            <div class="reading-value" id="val-x">-0.045</div>
+            <div class="reading-unit">g</div>
+          </div>
+          <div class="reading">
+            <div class="reading-label">Y Axis</div>
+            <div class="reading-value" id="val-y">0.082</div>
+            <div class="reading-unit">g</div>
+          </div>
+          <div class="reading">
+            <div class="reading-label">Z Axis</div>
+            <div class="reading-value" id="val-z">0.996</div>
+            <div class="reading-unit">g</div>
+          </div>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progress2" style="width: 35%;"></div></div>
+        <div class="status-text">Collecting baseline samples... 35%</div>
+        <div class="step-action">
+          <button class="cal-btn primary" onclick="completeStep(2, 3)">✓ Baseline Confirmed</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="step3">
+      <span class="step-number">3</span>
+      <span class="step-title">1g reference measurement</span>
+      <div class="step-content">
+        Rotate sensor 90° to align Z-axis horizontally (or apply calibrated 1g load). This establishes the scale factor for acceleration measurements.
+        <div class="reading-display" style="display: none;" id="readings3">
+          <div class="reading">
+            <div class="reading-label">X Axis</div>
+            <div class="reading-value">0.012</div>
+            <div class="reading-unit">g</div>
+          </div>
+          <div class="reading">
+            <div class="reading-label">Y Axis</div>
+            <div class="reading-value">0.998</div>
+            <div class="reading-unit">g</div>
+          </div>
+          <div class="reading">
+            <div class="reading-label">Z Axis</div>
+            <div class="reading-value">-0.028</div>
+            <div class="reading-unit">g</div>
+          </div>
+        </div>
+        <div class="step-action" style="display: none;" id="action3">
+          <button class="cal-btn primary" onclick="completeStep(3, 4)">✓ 1g Reference Confirmed</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="step4">
+      <span class="step-number">4</span>
+      <span class="step-title">Sensitivity adjustment</span>
+      <div class="step-content">
+        Computing scale factor and offset corrections based on reference measurements. Sensor gain will be adjusted for maximum accuracy across dynamic range.
+        <div class="step-action" style="display: none;" id="action4">
+          <button class="cal-btn primary" onclick="completeStep(4, 5)">✓ Calibration Applied</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="step5">
+      <span class="step-number">5</span>
+      <span class="step-title">Verification measurement</span>
+      <div class="step-content">
+        Testing sensor against known accelerations to verify calibration accuracy. Collecting verification data...
+        <div class="step-action" style="display: none;" id="action5">
+          <button class="cal-btn primary" onclick="completeStep(5, 6)">✓ Verification Complete</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="step6">
+      <span class="step-number">6</span>
+      <span class="step-title">Calibration finalization</span>
+      <div class="step-content">
+        Writing calibration coefficients to EEPROM. Sensor will be ready for normal operation after restart.
+        <div class="step-action" style="display: none;" id="action6">
+          <button class="cal-btn primary" onclick="finalizeCalibration()">✓ Save & Restart Sensor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-container" id="chartContainer" style="display: none;">
+    <div class="chart-title">▸ Calibration Data — Before/After Stability</div>
+    <canvas id="calibChart" width="800" height="250"></canvas>
+  </div>
+
+  <div class="comparison" id="comparisonArea" style="display: none;">
+    <div class="comparison-card">
+      <div class="comparison-title">Before Calibration</div>
+      <div class="comparison-stat">
+        <span>X Offset</span>
+        <span class="comparison-val">-0.045g</span>
+      </div>
+      <div class="comparison-stat">
+        <span>Y Offset</span>
+        <span class="comparison-val">+0.082g</span>
+      </div>
+      <div class="comparison-stat">
+        <span>Z Offset</span>
+        <span class="comparison-val">-0.004g</span>
+      </div>
+      <div class="comparison-stat">
+        <span>RMS Noise</span>
+        <span class="comparison-val">0.28 mg</span>
+      </div>
+      <div class="comparison-stat">
+        <span>Linearity Error</span>
+        <span class="comparison-val">2.3%</span>
+      </div>
+    </div>
+    <div class="comparison-card">
+      <div class="comparison-title">After Calibration</div>
+      <div class="comparison-stat">
+        <span>X Offset</span>
+        <span class="comparison-val" style="color: #00ff41;">+0.001g</span>
+      </div>
+      <div class="comparison-stat">
+        <span>Y Offset</span>
+        <span class="comparison-val" style="color: #00ff41;">-0.002g</span>
+      </div>
+      <div class="comparison-stat">
+        <span>Z Offset</span>
+        <span class="comparison-val" style="color: #00ff41;">+0.000g</span>
+      </div>
+      <div class="comparison-stat">
+        <span>RMS Noise</span>
+        <span class="comparison-val" style="color: #00ff41;">0.12 mg</span>
+      </div>
+      <div class="comparison-stat">
+        <span>Linearity Error</span>
+        <span class="comparison-val" style="color: #00ff41;">0.1%</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="success-banner" id="successBanner">
+    <div class="success-icon">✓</div>
+    <div class="success-text">Calibration Successful</div>
+    <div class="success-detail">Vibration B1 sensor calibrated and ready for operation. Accuracy improved to ±0.1g across all axes.</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let currentStep = 2;
+let calibrationComplete = false;
+
+function completeStep(stepNum, nextStep) {
+  // Mark current step as completed
+  const step = document.getElementById(`step${stepNum}`);
+  step.classList.remove('active');
+  step.classList.add('completed');
+  
+  // Update step number style
+  const stepNumber = step.querySelector('.step-number');
+  stepNumber.textContent = '✓';
+  
+  // Show next step
+  if (nextStep <= 6) {
+    currentStep = nextStep;
+    const nextStepEl = document.getElementById(`step${nextStep}`);
+    nextStepEl.classList.add('active');
+    
+    // Show content for next step
+    if (nextStep === 3) {
+      setTimeout(() => {
+        document.getElementById('readings3').style.display = 'grid';
+        document.getElementById('action3').style.display = 'block';
+        updateProgress(2, 65);
+      }, 500);
+    } else if (nextStep === 4) {
+      setTimeout(() => {
+        document.getElementById('action4').style.display = 'block';
+        updateProgress(3, 75);
+      }, 500);
+    } else if (nextStep === 5) {
+      setTimeout(() => {
+        document.getElementById('action5').style.display = 'block';
+        updateProgress(4, 85);
+      }, 500);
+    } else if (nextStep === 6) {
+      setTimeout(() => {
+        document.getElementById('action6').style.display = 'block';
+        updateProgress(5, 95);
+      }, 500);
+    }
+  }
+}
+
+function updateProgress(step, percent) {
+  if (step === 2) {
+    const fill = document.querySelectorAll('.progress-fill')[0];
+    fill.style.width = percent + '%';
+    document.querySelectorAll('.status-text')[0].textContent = `Collecting baseline samples... ${percent}%`;
+  }
+}
+
+function finalizeCalibration() {
+  calibrationComplete = true;
+  
+  // Mark final step as complete
+  const step6 = document.getElementById('step6');
+  step6.classList.remove('active');
+  step6.classList.add('completed');
+  const stepNumber = step6.querySelector('.step-number');
+  stepNumber.textContent = '✓';
+  
+  // Hide action button
+  document.getElementById('action6').style.display = 'none';
+  
+  // Show chart and comparison
+  setTimeout(() => {
+    document.getElementById('chartContainer').style.display = 'block';
+    document.getElementById('comparisonArea').style.display = 'grid';
+    document.getElementById('successBanner').classList.add('visible');
+    initCalibrationChart();
+  }, 600);
+}
+
+function initCalibrationChart() {
+  const beforeData = [];
+  const afterData = [];
+  const labels = [];
+  
+  // Generate before/after stability data
+  for (let i = 0; i < 30; i++) {
+    // Before: noisy
+    beforeData.push(0.3 + (Math.random() - 0.5) * 0.6);
+    // After: clean
+    afterData.push(0.05 + (Math.random() - 0.5) * 0.1);
+    labels.push(i);
+  }
+  
+  const ctx = document.getElementById('calibChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'Before (uncalibrated)',
+          data: beforeData,
+          borderColor: '#EF9F27',
+          backgroundColor: 'rgba(239,159,39,0.05)',
+          tension: 0.3,
+          pointRadius: 3,
+          pointBackgroundColor: '#EF9F27',
+          borderWidth: 2
+        },
+        {
+          label: 'After (calibrated)',
+          data: afterData,
+          borderColor: '#00ff41',
+          backgroundColor: 'rgba(0,255,65,0.05)',
+          tension: 0.3,
+          pointRadius: 3,
+          pointBackgroundColor: '#00ff41',
+          borderWidth: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          labels: { color: '#00ff41', font: { size: 11 } }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(10,14,39,0.9)',
+          titleColor: '#00ff41',
+          bodyColor: '#00ff41',
+          borderColor: '#00ff41',
+          borderWidth: 1
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          max: 1,
+          grid: { color: 'rgba(0,255,65,0.1)' },
+          ticks: { color: 'rgba(0,255,65,0.6)' }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: 'rgba(0,255,65,0.6)' }
+        }
+      }
+    }
+  });
+}
+
+// Auto-progress through initial steps for demo
+setTimeout(() => {
+  updateProgress(2, 70);
+}, 800);
+
+setTimeout(() => {
+  updateProgress(2, 100);
+  document.querySelectorAll('.status-text')[0].textContent = '✓ Baseline established';
+}, 2500);
+</script>
