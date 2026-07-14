@@ -1,0 +1,186 @@
+<style>
+* { box-sizing: border-box; }
+#container { background: #0a0e27; color: #00ff41; font-family: 'Courier New', monospace; padding: 24px; min-height: 600px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+.device-header { text-align: center; margin-bottom: 32px; }
+.device-name { font-size: 20px; font-weight: bold; letter-spacing: 2px; margin-bottom: 8px; }
+.device-model { font-size: 12px; opacity: 0.6; }
+.power-display { text-align: center; margin: 40px 0; }
+.status-circle { width: 180px; height: 180px; border-radius: 50%; border: 3px solid #00ff41; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; font-size: 48px; font-weight: bold; transition: all 0.3s; position: relative; }
+.status-circle.on { background: rgba(0,255,65,0.15); box-shadow: 0 0 20px rgba(0,255,65,0.4), inset 0 0 20px rgba(0,255,65,0.1); animation: glow 1.5s infinite; }
+.status-circle.off { background: rgba(100,100,100,0.1); box-shadow: 0 0 10px rgba(100,100,100,0.2); }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 20px rgba(0,255,65,0.4), inset 0 0 20px rgba(0,255,65,0.1); } 50% { box-shadow: 0 0 30px rgba(0,255,65,0.6), inset 0 0 30px rgba(0,255,65,0.15); } }
+.status-label { font-size: 18px; font-weight: bold; letter-spacing: 1px; margin-bottom: 8px; }
+.status-sub { font-size: 12px; opacity: 0.6; }
+.toggle-btn { width: 160px; height: 160px; border-radius: 50%; border: 3px solid #00ff41; background: transparent; color: #00ff41; font-size: 32px; cursor: pointer; font-family: monospace; font-weight: bold; transition: all 0.3s; margin: 0 auto; touch-action: manipulation; }
+.toggle-btn:hover { border-width: 4px; box-shadow: 0 0 15px rgba(0,255,65,0.5); }
+.toggle-btn:active { transform: scale(0.95); }
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px; width: 100%; max-width: 800px; margin: 40px 0; }
+.stat-card { background: rgba(0,255,65,0.08); border: 1px solid rgba(0,255,65,0.2); padding: 14px; border-radius: 6px; text-align: center; }
+.stat-label { font-size: 10px; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.stat-value { font-size: 16px; font-weight: bold; transition: all 0.3s; }
+.stat-value.changing { animation: change 0.5s; }
+@keyframes change { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.1); } 100% { opacity: 1; transform: scale(1); } }
+.action-log { width: 100%; max-width: 800px; background: rgba(0,255,65,0.05); border: 1px solid rgba(0,255,65,0.15); border-radius: 6px; padding: 16px; margin-top: 40px; }
+.log-title { font-size: 12px; font-weight: bold; margin-bottom: 12px; opacity: 0.9; }
+.log-entry { display: flex; gap: 12px; margin: 8px 0; font-size: 11px; padding: 8px; background: rgba(0,255,65,0.03); border-radius: 4px; }
+.log-time { opacity: 0.5; min-width: 100px; font-weight: bold; }
+.log-msg { flex: 1; }
+.log-status { opacity: 0.7; }
+.confirmation { width: 100%; max-width: 500px; background: rgba(0,255,65,0.1); border: 2px solid #00ff41; border-radius: 6px; padding: 20px; text-align: center; margin-top: 24px; display: none; animation: slideIn 0.3s; }
+.confirmation.visible { display: block; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+.confirmation-title { font-size: 14px; font-weight: bold; margin-bottom: 12px; }
+.confirmation-msg { font-size: 12px; opacity: 0.8; line-height: 1.6; }
+.alert-banner { width: 100%; max-width: 800px; background: rgba(239,159,39,0.1); border: 1px solid rgba(239,159,39,0.3); border-radius: 6px; padding: 12px; margin-top: 20px; font-size: 11px; display: none; }
+.alert-banner.visible { display: block; }
+.related-actions { display: flex; gap: 8px; margin-top: 20px; justify-content: center; flex-wrap: wrap; }
+.action-link { background: transparent; border: 1px solid rgba(0,255,65,0.3); color: #00ff41; padding: 10px 14px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 4px; transition: all 0.2s; touch-action: manipulation; }
+.action-link:active { transform: scale(0.95); background: rgba(0,255,65,0.1); }
+</style>
+
+<div id="container">
+  <div class="device-header">
+    <div class="device-name">LED Array B</div>
+    <div class="device-model">RGB LED Array • Connected to Edge Node B</div>
+  </div>
+
+  <div class="power-display">
+    <div class="status-circle on" id="statusCircle">
+      ◉
+    </div>
+    <div class="status-label" id="statusLabel">POWER: ON</div>
+    <div class="status-sub" id="statusSub">Currently active • 12.4W</div>
+  </div>
+
+  <button class="toggle-btn" id="toggleBtn" onclick="togglePower()">⏻</button>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Brightness</div>
+      <div class="stat-value" id="stat-brightness">85%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Color</div>
+      <div class="stat-value" id="stat-color">#00ff41</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Power Draw</div>
+      <div class="stat-value" id="stat-power">12.4W</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Uptime</div>
+      <div class="stat-value" id="stat-uptime">847h</div>
+    </div>
+  </div>
+
+  <div class="alert-banner" id="alertBanner">
+    <span>⚠ Power state change — all connected sensors will remain active for monitoring</span>
+  </div>
+
+  <div class="confirmation" id="confirmation">
+    <div class="confirmation-title">Power State Change Confirmed</div>
+    <div class="confirmation-msg" id="confirmationMsg">LED Array B is now OFF</div>
+  </div>
+
+  <div class="action-log">
+    <div class="log-title">▸ Power State History</div>
+    <div id="logEntries">
+      <div class="log-entry">
+        <div class="log-time">14:32:18</div>
+        <div class="log-msg">Power ON — brightness 85%, color #00ff41</div>
+        <div class="log-status">✓</div>
+      </div>
+      <div class="log-entry">
+        <div class="log-time">13:45:02</div>
+        <div class="log-msg">Brightness adjusted to 85%</div>
+        <div class="log-status">✓</div>
+      </div>
+      <div class="log-entry">
+        <div class="log-time">13:12:45</div>
+        <div class="log-msg">Color changed to #00ff41</div>
+        <div class="log-status">✓</div>
+      </div>
+      <div class="log-entry">
+        <div class="log-time">12:00:00</div>
+        <div class="log-msg">Scheduled color cycle completed</div>
+        <div class="log-status">✓</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="related-actions">
+    <button class="action-link" onclick="sendPrompt('Set LED Array B brightness to 50%')">Dim to 50% ↗</button>
+    <button class="action-link" onclick="sendPrompt('Change LED Array B color to #EF9F27')">Set Color ↗</button>
+    <button class="action-link" onclick="sendPrompt('Schedule LED Array B power-off at 22:00')">Schedule ↗</button>
+    <button class="action-link" onclick="sendPrompt('Create automation rule for LED Array B')">Automation ↗</button>
+  </div>
+</div>
+
+<script>
+let powerState = 'on';
+const logEntry = (msg, status = '✓') => {
+  const now = new Date();
+  const time = now.toTimeString().split(' ')[0];
+  const entry = `<div class="log-entry">
+    <div class="log-time">${time}</div>
+    <div class="log-msg">${msg}</div>
+    <div class="log-status">${status}</div>
+  </div>`;
+  const logs = document.getElementById('logEntries');
+  logs.insertAdjacentHTML('afterbegin', entry);
+  if (logs.children.length > 8) {
+    logs.removeChild(logs.lastChild);
+  }
+};
+
+function togglePower() {
+  const circle = document.getElementById('statusCircle');
+  const label = document.getElementById('statusLabel');
+  const sub = document.getElementById('statusSub');
+  const btn = document.getElementById('toggleBtn');
+  const confirmation = document.getElementById('confirmation');
+  const confirmMsg = document.getElementById('confirmationMsg');
+  const alertBanner = document.getElementById('alertBanner');
+  
+  powerState = powerState === 'on' ? 'off' : 'on';
+  
+  // Animate state change
+  circle.classList.toggle('on');
+  
+  if (powerState === 'on') {
+    label.textContent = 'POWER: ON';
+    sub.textContent = 'Currently active • 12.4W';
+    
+    document.getElementById('stat-brightness').textContent = '85%';
+    document.getElementById('stat-color').textContent = '#00ff41';
+    document.getElementById('stat-power').textContent = '12.4W';
+    
+    confirmMsg.textContent = 'LED Array B is now ON — brightness restored to 85%';
+    logEntry('Power ON — brightness 85%, color #00ff41');
+  } else {
+    label.textContent = 'POWER: OFF';
+    sub.textContent = 'Standby mode • 0.2W';
+    
+    document.getElementById('stat-brightness').textContent = '0%';
+    document.getElementById('stat-color').textContent = '—';
+    document.getElementById('stat-power').textContent = '0.2W';
+    
+    confirmMsg.textContent = 'LED Array B is now OFF — power consumption minimized';
+    logEntry('Power OFF — entering standby mode');
+  }
+  
+  // Show stats changed
+  document.querySelectorAll('.stat-value').forEach(el => {
+    el.classList.add('changing');
+    setTimeout(() => el.classList.remove('changing'), 500);
+  });
+  
+  // Show confirmation
+  confirmation.classList.add('visible');
+  setTimeout(() => confirmation.classList.remove('visible'), 3500);
+  
+  // Show alert
+  alertBanner.classList.add('visible');
+  setTimeout(() => alertBanner.classList.remove('visible'), 4000);
+}
+</script>
