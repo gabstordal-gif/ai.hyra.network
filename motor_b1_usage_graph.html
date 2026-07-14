@@ -1,0 +1,322 @@
+<style>
+* { box-sizing: border-box; }
+#container { background: #0a0e27; color: #00ff41; font-family: 'Courier New', monospace; padding: 20px; overflow-y: auto; }
+.header { font-size: 16px; font-weight: bold; margin-bottom: 24px; letter-spacing: 2px; display: flex; justify-content: space-between; align-items: center; }
+.status-indicator { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.status-dot { width: 12px; height: 12px; border-radius: 50%; background: #00ff41; animation: pulse 1.5s infinite; box-shadow: 0 0 6px #00ff41; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+.stat-card { background: rgba(0,255,65,0.08); border: 1px solid rgba(0,255,65,0.2); padding: 14px; border-radius: 6px; }
+.stat-label { font-size: 10px; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.stat-value { font-size: 18px; font-weight: bold; }
+.stat-sub { font-size: 10px; opacity: 0.5; margin-top: 6px; }
+.chart-container { background: rgba(0,255,65,0.05); border: 1px solid rgba(0,255,65,0.15); border-radius: 6px; padding: 16px; margin-bottom: 20px; }
+.chart-title { font-size: 12px; font-weight: bold; margin-bottom: 12px; opacity: 0.9; }
+canvas { max-width: 100%; height: auto; }
+.controls { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+.time-btn { background: transparent; border: 1px solid rgba(0,255,65,0.3); color: #00ff41; padding: 8px 12px; cursor: pointer; font-family: monospace; font-size: 11px; border-radius: 4px; transition: all 0.2s; }
+.time-btn.active { background: rgba(0,255,65,0.2); border-color: #00ff41; }
+.time-btn:active { transform: scale(0.95); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 12px; }
+.data-table th { background: rgba(0,255,65,0.1); padding: 10px; text-align: left; border-bottom: 1px solid rgba(0,255,65,0.2); }
+.data-table td { padding: 10px; border-bottom: 1px solid rgba(0,255,65,0.1); }
+.data-table tr:hover { background: rgba(0,255,65,0.05); }
+.timeline { position: relative; margin: 20px 0; }
+.timeline-item { display: flex; gap: 16px; margin: 16px 0; }
+.timeline-time { font-size: 10px; opacity: 0.6; min-width: 80px; }
+.timeline-marker { width: 10px; height: 10px; border-radius: 50%; background: #EF9F27; margin-top: 3px; }
+.timeline-content { flex: 1; background: rgba(0,255,65,0.05); border-left: 2px solid #EF9F27; padding: 10px; border-radius: 4px; font-size: 11px; }
+.alert-banner { background: rgba(0,255,65,0.1); border: 1px solid rgba(0,255,65,0.3); border-radius: 6px; padding: 12px; margin-bottom: 16px; font-size: 11px; }
+.microstep-indicator { display: inline-block; padding: 2px 8px; background: rgba(0,255,65,0.1); border: 1px solid rgba(0,255,65,0.2); border-radius: 3px; font-size: 9px; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+</style>
+
+<div id="container">
+  <div class="header">
+    <div>Motor B1 — Stepper Motor Analysis</div>
+    <div class="status-indicator">
+      <div class="status-dot"></div>
+      <span>RUNNING • 2.1A</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="stat-card">
+      <div class="stat-label">Current Position</div>
+      <div class="stat-value">512 steps</div>
+      <div class="stat-sub">of 2048 max</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Avg Speed</div>
+      <div class="stat-value">1240 RPM</div>
+      <div class="stat-sub">↑ 2% from avg</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Steps</div>
+      <div class="stat-value">1.42M</div>
+      <div class="stat-sub">This 7 days</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Microstep Mode</div>
+      <div class="stat-value"><span class="microstep-indicator">/16</span></div>
+      <div class="stat-sub">High precision</div>
+    </div>
+  </div>
+
+  <div class="alert-banner">
+    <span>✓ Motor health optimal — coil temp 52.3°C (within limits)</span>
+  </div>
+
+  <div class="controls">
+    <button class="time-btn active" onclick="switchTimeRange(this, '24h')">24h</button>
+    <button class="time-btn" onclick="switchTimeRange(this, '7d')">7 days</button>
+    <button class="time-btn" onclick="switchTimeRange(this, '30d')">30 days</button>
+  </div>
+
+  <div class="chart-container">
+    <div class="chart-title">▸ Speed Profile (RPM)</div>
+    <canvas id="speedChart" width="800" height="280"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <div class="chart-title">▸ Current Draw (Amps)</div>
+    <canvas id="currentChart" width="800" height="280"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <div class="chart-title">▸ Position Over Time (Steps)</div>
+    <canvas id="positionChart" width="800" height="280"></canvas>
+  </div>
+
+  <div class="chart-container">
+    <div class="chart-title">▸ Real-time Event Log (Last 24 hours)</div>
+    <div class="timeline" id="eventTimeline"></div>
+  </div>
+
+  <div class="chart-container">
+    <div class="chart-title">▸ Hourly Motor Statistics</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Hour (UTC)</th>
+          <th>Avg RPM</th>
+          <th>Peak Current</th>
+          <th>Steps Count</th>
+          <th>Coil Temp</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="hourlyTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let currentRange = '24h';
+
+// Generate realistic motor data
+function generateMotorData(range) {
+  const points = range === '24h' ? 24 : range === '7d' ? 7 : 30;
+  const speeds = [];
+  const currents = [];
+  const positions = [];
+  const labels = [];
+  
+  let currentPos = 512;
+  
+  for (let i = 0; i < points; i++) {
+    // Speed profile (typical stepper ramp-up/ramp-down)
+    const baseSpeed = 1200 + Math.sin(i / (points / 3)) * 200;
+    const noise = (Math.random() - 0.5) * 150;
+    speeds.push(Math.max(100, Math.min(2048, baseSpeed + noise)));
+    
+    // Current correlates with speed and load
+    const speedFactor = speeds[i] / 2048;
+    const loadFactor = 0.5 + Math.random() * 0.5;
+    currents.push(0.8 + speedFactor * 1.8 + (Math.random() - 0.5) * 0.4);
+    
+    // Position accumulates with speed
+    currentPos += (speeds[i] / 60) * (range === '24h' ? 1 : range === '7d' ? 24 : 24);
+    currentPos = Math.min(2048, Math.max(0, currentPos));
+    positions.push(currentPos);
+    
+    if (range === '24h') {
+      labels.push((i % 24) + ':00');
+    } else {
+      const d = new Date();
+      d.setDate(d.getDate() - (points - i));
+      labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    }
+  }
+  
+  return { speeds, currents, positions, labels };
+}
+
+function initCharts() {
+  const data = generateMotorData(currentRange);
+  
+  // Speed chart
+  const ctxSpeed = document.getElementById('speedChart').getContext('2d');
+  new Chart(ctxSpeed, {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: 'Speed (RPM)',
+        data: data.speeds,
+        borderColor: '#00ff41',
+        backgroundColor: 'rgba(0,255,65,0.1)',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#00ff41',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(10,14,39,0.9)', titleColor: '#00ff41', bodyColor: '#00ff41', borderColor: '#00ff41', borderWidth: 1 } },
+      scales: {
+        y: { beginAtZero: true, max: 2048, grid: { color: 'rgba(0,255,65,0.1)' }, ticks: { color: 'rgba(0,255,65,0.6)' } },
+        x: { grid: { display: false }, ticks: { color: 'rgba(0,255,65,0.6)' } }
+      }
+    }
+  });
+  
+  // Current chart
+  const ctxCurrent = document.getElementById('currentChart').getContext('2d');
+  new Chart(ctxCurrent, {
+    type: 'bar',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: 'Current (A)',
+        data: data.currents,
+        backgroundColor: '#EF9F27',
+        borderColor: '#EF9F27',
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(10,14,39,0.9)', titleColor: '#00ff41', bodyColor: '#00ff41', borderColor: '#00ff41', borderWidth: 1 } },
+      scales: {
+        y: { beginAtZero: true, max: 3, grid: { color: 'rgba(0,255,65,0.1)' }, ticks: { color: 'rgba(0,255,65,0.6)' } },
+        x: { grid: { display: false }, ticks: { color: 'rgba(0,255,65,0.6)' } }
+      }
+    }
+  });
+  
+  // Position chart (stepped)
+  const ctxPosition = document.getElementById('positionChart').getContext('2d');
+  new Chart(ctxPosition, {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: 'Position (steps)',
+        data: data.positions,
+        borderColor: '#3B8BD4',
+        backgroundColor: 'rgba(59,139,212,0.1)',
+        fill: true,
+        stepped: true,
+        tension: 0,
+        pointBackgroundColor: '#3B8BD4',
+        pointRadius: 5,
+        pointHoverRadius: 7,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(10,14,39,0.9)', titleColor: '#00ff41', bodyColor: '#00ff41', borderColor: '#00ff41', borderWidth: 1 } },
+      scales: {
+        y: { beginAtZero: true, max: 2048, grid: { color: 'rgba(0,255,65,0.1)' }, ticks: { color: 'rgba(0,255,65,0.6)' } },
+        x: { grid: { display: false }, ticks: { color: 'rgba(0,255,65,0.6)' } }
+      }
+    }
+  });
+}
+
+function populateTimeline() {
+  const timeline = document.getElementById('eventTimeline');
+  const events = [
+    { time: '02:14', event: 'Motor started — homing sequence initiated', duration: '→ position 0' },
+    { time: '04:32', event: 'Position reached: 512 steps', duration: 'speed ramped' },
+    { time: '06:45', event: 'High-speed rotation: 2000 RPM', duration: 'peak current 2.8A' },
+    { time: '08:00', event: 'Microstep calibration completed', duration: '/16 mode active' },
+    { time: '11:20', event: 'Scheduled rotation cycle', duration: 'full 360° sweep' },
+    { time: '14:15', event: 'Load detected — current spike', duration: '2.6A @ 1800 RPM' },
+    { time: '16:50', event: 'Position hold: 1024 steps', duration: 'idle current 0.8A' },
+    { time: '19:30', event: 'Slow motion test profile', duration: '← 400 RPM trace' }
+  ];
+  
+  timeline.innerHTML = events.map(e => `
+    <div class="timeline-item">
+      <div class="timeline-time">${e.time} UTC</div>
+      <div class="timeline-marker"></div>
+      <div class="timeline-content">
+        <strong>${e.event}</strong><br/>
+        <span style="opacity: 0.6;">${e.duration}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function populateTable() {
+  const tbody = document.getElementById('hourlyTable');
+  const hours = [
+    ['00:00–01:00', '820 RPM', '1.2A', '49.2K steps', '48.2°C', '✓'],
+    ['01:00–02:00', '1100 RPM', '1.8A', '66.0K steps', '51.1°C', '✓'],
+    ['02:00–03:00', '1240 RPM', '2.1A', '74.4K steps', '52.3°C', '✓'],
+    ['03:00–04:00', '1180 RPM', '2.0A', '70.8K steps', '51.9°C', '✓'],
+    ['04:00–05:00', '1300 RPM', '2.2A', '78.0K steps', '53.1°C', '✓'],
+    ['05:00–06:00', '1420 RPM', '2.4A', '85.2K steps', '54.2°C', '✓'],
+    ['06:00–07:00', '1380 RPM', '2.3A', '82.8K steps', '53.8°C', '✓'],
+    ['07:00–08:00', '1250 RPM', '2.1A', '75.0K steps', '52.5°C', '✓'],
+    ['08:00–09:00', '1050 RPM', '1.9A', '63.0K steps', '50.8°C', '✓'],
+    ['09:00–10:00', '950 RPM', '1.7A', '57.0K steps', '49.5°C', '✓'],
+    ['10:00–11:00', '1160 RPM', '2.0A', '69.6K steps', '51.6°C', '✓'],
+    ['11:00–12:00', '1200 RPM', '2.0A', '72.0K steps', '52.1°C', '✓'],
+  ];
+  
+  tbody.innerHTML = hours.map(h => `
+    <tr>
+      <td>${h[0]}</td>
+      <td>${h[1]}</td>
+      <td>${h[2]}</td>
+      <td>${h[3]}</td>
+      <td>${h[4]}</td>
+      <td>${h[5]}</td>
+    </tr>
+  `).join('');
+}
+
+function switchTimeRange(btn, range) {
+  document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentRange = range;
+  
+  // Remove old charts
+  document.getElementById('speedChart').remove();
+  document.getElementById('currentChart').remove();
+  document.getElementById('positionChart').remove();
+  
+  // Recreate chart containers
+  const container = document.querySelector('.chart-container');
+  const speedDiv = document.createElement('div');
+  speedDiv.className = 'chart-container';
+  speedDiv.innerHTML = '<div class="chart-title">▸ Speed Profile (RPM)</div><canvas id="speedChart" width="800" height="280"></canvas>';
+  container.parentNode.insertBefore(speedDiv, container);
+  
+  initCharts();
+}
+
+initCharts();
+populateTimeline();
+populateTable();
+</script>
